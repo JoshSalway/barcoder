@@ -20,8 +20,6 @@ const ZXING_TO_FORMAT = {
   [BarcodeFormat.DATA_MATRIX]: 'QR',  // closest we support
   [BarcodeFormat.AZTEC]: 'QR',
   [BarcodeFormat.PDF_417]: 'CODE128',
-  [BarcodeFormat.RSS_14]: 'EAN13',
-  [BarcodeFormat.RSS_EXPANDED]: 'CODE128',
 };
 
 const SCAN_HINTS = (() => {
@@ -33,14 +31,17 @@ const SCAN_HINTS = (() => {
     BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
     BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
     BarcodeFormat.ITF, BarcodeFormat.CODABAR,
-    BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED,
+    BarcodeFormat.RSS_14,
     BarcodeFormat.AZTEC, BarcodeFormat.PDF_417,
   ]);
   return hints;
 })();
 
 function buildResultUrl(result) {
-  const digits = encodeURIComponent(result.getText());
+  let text = result.getText();
+  // DataBar holds a 14-digit GTIN. A leading 0 means it is an EAN-13; Create auto-detects either length.
+  if (result.getBarcodeFormat() === BarcodeFormat.RSS_14) text = text.replace(/^0(?=\d{13}$)/, '');
+  const digits = encodeURIComponent(text);
   const format = ZXING_TO_FORMAT[result.getBarcodeFormat()] || 'auto';
   return `/?digits=${digits}&format=${format}`;
 }
@@ -97,6 +98,7 @@ export default function ScanPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    stopScanning(); // otherwise Try Again finds `scanning` still true and never restarts the camera
     setProcessing(true);
     setError(null);
 
