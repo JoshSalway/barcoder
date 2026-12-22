@@ -10,10 +10,10 @@
   --surface: #ffffff;
   --text: #111111;
   --text-secondary: #666666;
-  --primary: #007aff;
-  --primary-active: #005ecb;
-  --danger: #ff3b30;
-  --danger-active: #cc2f26;
+  --primary: #005abf;
+  --primary-active: #004797;
+  --danger: #b6241c;
+  --danger-active: #941b15;
   --border: #e0e0e0;
   --radius: 12px;
   --nav-height: 64px;
@@ -177,6 +177,12 @@ h2 {
   height: auto;
 }
 
+.barcode-digits,
+.display-title {
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+
 .barcode-digits {
   font-size: 1.25rem;
   font-weight: 700;
@@ -203,6 +209,34 @@ h2 {
   display: flex;
   gap: 0.75rem;
   margin-bottom: 1.25rem;
+}
+
+.barcode-actions,
+.barcode-actions textarea {
+  width: 100%;
+}
+
+.barcode-actions textarea {
+  font-size: 1rem;
+  padding: 0.5rem;
+  margin: 0.5rem 0;
+}
+
+.barcode-actions .action-row {
+  flex-wrap: wrap;
+}
+
+.barcode-actions .stacked {
+  flex-direction: column;
+}
+
+.barcode-actions .btn {
+  flex: 1;
+  padding-inline: 0.75rem;
+}
+
+.barcode-actions [role="status"]:not(:empty) {
+  margin-bottom: 0.75rem;
 }
 
 .save-section {
@@ -503,6 +537,20 @@ h2 {
 
 .nav-btn.active {
   color: var(--primary);
+  box-shadow: inset 0 3px var(--primary);
+}
+
+button.item-main {
+  background: none;
+  border: 0;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+button:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: -3px;
 }
 
 .nav-btn:active {
@@ -513,5 +561,5 @@ h2 {
 .tagline {
   margin: -0.5rem 0 1rem;
   font-size: 0.85rem;
-  opacity: 0.6;
+  color: var(--text-secondary);
 }

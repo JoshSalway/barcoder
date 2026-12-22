@@ -65,9 +65,11 @@ export default function ScanPage() {
   useEffect(() => {
     if (!scanning) return;
 
+    let active = true;
     const reader = new BrowserMultiFormatReader();
 
     reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+      if (!active) return;
       if (result) {
         stopScanning();
         navigate(buildResultUrl(result));
@@ -76,13 +78,18 @@ export default function ScanPage() {
         // Real camera errors handled by catch below
       }
     }).then((controls) => {
-      controlsRef.current = controls;
+      if (!active) controls.stop();
+      else controlsRef.current = controls;
     }).catch(() => {
-      setError('Camera access denied or not available. Please allow camera access and try again.');
+      if (!active) return;
+      setScanning(false);
+      setError('Camera access denied or unavailable. Upload a photo or type your code manually.');
     });
 
     return () => {
-      stopScanning();
+      active = false;
+      controlsRef.current?.stop();
+      controlsRef.current = null;
     };
   }, [scanning, navigate, stopScanning]);
 
@@ -154,7 +161,7 @@ export default function ScanPage() {
       <h1>Scan Barcode</h1>
 
       {error ? (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           <p>{error}</p>
           <button className="btn btn-primary" onClick={() => { setError(null); setScanning(true); }}>
             Try Again
