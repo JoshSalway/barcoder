@@ -135,6 +135,7 @@ test('privacy page disclosure and 404 wildcard fallback render cleanly', async (
   await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible()
   await expect(page.locator('article')).toContainText('100% locally in your browser')
   await expect(page.locator('article')).toContainText('Zero barcode digits')
+  await expect(page.locator('article')).toContainText('older versions of Barcoder')
   await expect(page.locator('article')).toContainText('Analytics settings')
 
   await page.goto('/this-route-does-not-exist')
@@ -175,4 +176,25 @@ test('unreadable saved data is never overwritten', async ({ page }) => {
   await page.goto('/list')
   await expect(page.getByRole('alert')).toContainText('has not been replaced')
   expect(await page.evaluate(() => localStorage.getItem('barcode_items'))).toBe('{broken')
+})
+
+test('an old ?digits= link still opens, and is cleared from the address', async ({ page }) => {
+  await page.goto('/?digits=DM-12345&format=QR&scannedFormat=Data+Matrix')
+  await expect(page.getByLabel('Content')).toHaveValue('DM-12345')
+  await expect(page.getByLabel('Format')).toHaveValue('QR')
+  await expect(page.locator('.status-info')).toContainText('Data Matrix')
+  await expect(page).toHaveURL(/\/$/)
+  await page.reload()
+  await expect(page.getByLabel('Content')).toHaveValue('DM-12345')
+})
+
+test('creating a missing sequence code keeps it out of the address', async ({ page }) => {
+  await page.goto('/')
+  await page.evaluate(() => localStorage.setItem('barcode_items', JSON.stringify(
+    ['1001', '1002', '1004'].map((digits, i) => ({ id: `s${i}`, title: digits, digits, format: 'CODE128', createdAt: i }))
+  )))
+  await page.goto('/list')
+  await page.locator('.gap-item').getByRole('button', { name: 'Create' }).first().click()
+  await expect(page.getByLabel('Digits')).toHaveValue('1003')
+  await expect(page).toHaveURL(/\/$/)
 })

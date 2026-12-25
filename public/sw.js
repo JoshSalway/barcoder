@@ -71,7 +71,13 @@ function canStore(request, response) {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const request = event.request;
-  if (sameOrigin(request.url) && isAnalyticsPath(new URL(request.url).pathname)) return;
+  const url = new URL(request.url);
+  if (sameOrigin(request.url) && isAnalyticsPath(url.pathname)) return;
+  // Old links carry a code in the query: load the plain page so it is neither sent nor cached.
+  if (request.mode === 'navigate' && url.searchParams.has('digits')) {
+    event.respondWith(fetch('/').catch(() => caches.match('/', { ignoreVary: true })));
+    return;
+  }
   const cachedPromise = caches.match(request, { ignoreVary: true });
   const refresh = fetch(request)
     .then(async (response) => {

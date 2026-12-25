@@ -44,7 +44,8 @@ const SCAN_HINTS = (() => {
   return hints;
 })();
 
-function buildResultUrl(result) {
+// Router state, never the URL: codes can hold secrets such as Wi-Fi passwords, and URLs reach the server.
+function buildResultState(result) {
   let text = result.getText();
   const barcodeFormat = result.getBarcodeFormat();
   let format = ZXING_TO_FORMAT[barcodeFormat] || 'auto';
@@ -54,10 +55,7 @@ function buildResultUrl(result) {
     if (/^\d{13}$/.test(text)) format = 'EAN13';
     else if (/^\d{14}$/.test(text)) format = 'ITF14';
   }
-  const params = new URLSearchParams({ digits: text, format });
-  const remappedFrom = REMAPPED_2D_FORMATS[barcodeFormat];
-  if (remappedFrom) params.set('scannedFormat', remappedFrom);
-  return `/?${params.toString()}`;
+  return { digits: text, format, scannedFormat: REMAPPED_2D_FORMATS[barcodeFormat] };
 }
 
 export default function ScanPage() {
@@ -102,7 +100,7 @@ export default function ScanPage() {
       if (!active) return;
       if (result) {
         stopScanning();
-        navigate(buildResultUrl(result));
+        navigate('/', { state: buildResultState(result) });
       }
       if (err && err.name !== 'NotFoundException') {
         // Real camera errors handled by catch below
@@ -189,7 +187,7 @@ export default function ScanPage() {
 
         if (isCancelled()) return;
         if (found) {
-          navigate(buildResultUrl(found));
+          navigate('/', { state: buildResultState(found) });
         } else {
           setError('Could not find a barcode in this image. Try cropping closer to the barcode.');
         }

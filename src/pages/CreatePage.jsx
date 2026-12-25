@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Navigate, useLocation } from 'react-router-dom';
 import BarcodeRenderer from '../components/BarcodeRenderer';
 import BottomNav from '../components/BottomNav';
 import PageFooter from '../components/PageFooter';
@@ -16,12 +16,20 @@ const SAMPLE_PRESETS = [
 const SCANNED_MAPPING_LABELS = new Set(['Data Matrix', 'Aztec', 'PDF417']);
 
 export default function CreatePage() {
-  const [searchParams] = useSearchParams();
-  const [digits, setDigits] = useState(searchParams.get('digits') || '');
-  const [selection, setSelection] = useState(searchParams.get('format') || 'auto');
-  const initialScannedFrom = searchParams.get('scannedFormat');
+  const { search, state } = useLocation();
+  const params = new URLSearchParams(search);
+  // Links from older versions carry the code in the query. Move it out of the address straight away.
+  if (params.has('digits') || params.has('format')) {
+    return <Navigate to="/" replace state={Object.fromEntries(params)} />;
+  }
+  return <CreateForm initial={state ?? {}} />;
+}
+
+function CreateForm({ initial }) {
+  const [digits, setDigits] = useState(initial.digits || '');
+  const [selection, setSelection] = useState(initial.format || 'auto');
   const [scannedFrom, setScannedFrom] = useState(
-    initialScannedFrom && SCANNED_MAPPING_LABELS.has(initialScannedFrom) ? initialScannedFrom : ''
+    SCANNED_MAPPING_LABELS.has(initial.scannedFormat) ? initial.scannedFormat : ''
   );
   const [notice, setNotice] = useState('');
   const previewRef = useRef(null);

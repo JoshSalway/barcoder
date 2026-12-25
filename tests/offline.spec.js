@@ -32,3 +32,29 @@ test('installs and works offline when /website-analytics.js is blocked by an adb
   await page.goto('/privacy')
   await expect(page.getByRole('heading', { name: 'Privacy' })).toBeVisible()
 })
+
+test('once installed, an old ?digits= link is opened without sending or caching its content', async ({ page, context }) => {
+  await page.goto('/')
+  await page.evaluate(() => navigator.serviceWorker.ready)
+  await page.reload()
+  const sent = []
+  // Requests that leave the worker reach routing; ones it answers itself do not.
+  await context.route('**/*', async (route) => {
+    const request = route.request()
+    if (request.serviceWorker()) sent.push(request.url(), (await request.allHeaders()).referer || '')
+    await route.continue()
+  })
+  await page.goto('/?digits=WIFI-SECRET&format=QR')
+  await expect(page.getByLabel('Content')).toHaveValue('WIFI-SECRET')
+  await page.waitForLoadState('networkidle')
+  expect(sent.length).toBeGreaterThan(0)
+  expect(sent.filter((url) => url.includes('WIFI-SECRET'))).toEqual([])
+  const cached = await page.evaluate(async () => {
+    const urls = []
+    for (const key of await caches.keys()) {
+      for (const request of await (await caches.open(key)).keys()) urls.push(request.url)
+    }
+    return urls
+  })
+  expect(cached.filter((url) => url.includes('WIFI-SECRET'))).toEqual([])
+})

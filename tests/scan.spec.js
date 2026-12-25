@@ -102,3 +102,16 @@ for (const [format, typed, digits, scannedFormat] of ROUND_TRIP) {
     await expectCreated(page, digits, scannedFormat)
   })
 }
+
+test('scanned content never reaches the server, even after a reload', async ({ page, context }) => {
+  const secret = 'BOX-1234'
+  const sent = []
+  context.on('request', (r) => sent.push(r.url(), r.headers().referer || ''))
+
+  await scanPhoto(page, 'tests/fixtures/code128.png')
+  await expectCreated(page, secret, 'CODE128')
+  expect(new URL(page.url()).search + new URL(page.url()).hash).toBe('')
+  await page.reload()
+  await expectCreated(page, secret, 'CODE128')
+  expect(sent.filter((url) => url.includes(secret))).toEqual([])
+})

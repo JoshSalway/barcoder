@@ -16,7 +16,15 @@ export default function PrivacyPage() {
           <p>
             Barcode generation, live camera scanning, and photo scanning all run
             100% locally in your browser. Zero barcode digits, QR payloads,
-            camera frames, or uploaded photos are ever sent to any server.
+            camera frames, or uploaded photos are sent to any server when you
+            create, scan, or save a code.
+          </p>
+          <p>
+            One exception: older versions of Barcoder put the code in the page
+            address (<code>/?digits=...</code>). Those links still open, but
+            your browser may send that address to our web host when it loads
+            one. Barcoder no longer makes these links, and removes the code
+            from the address as soon as the page opens.
           </p>
         </section>
 

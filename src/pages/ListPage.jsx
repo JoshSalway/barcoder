@@ -77,7 +77,7 @@ export default function ListPage() {
                 <span className="gap-digits">{gap.digits}</span>
                 <button
                   className="btn btn-small btn-primary"
-                  onClick={() => navigate(`/?digits=${encodeURIComponent(gap.digits)}&format=${encodeURIComponent(gap.format)}`)}
+                  onClick={() => navigate('/', { state: gap })}
                 >
                   Create
                 </button>
