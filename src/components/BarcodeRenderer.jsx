@@ -3,18 +3,47 @@ import JsBarcode from 'jsbarcode';
 import QRCode from 'qrcode';
 import { resolveFormat, normalizeDigits, isQR } from '../services/barcode';
 
-export default function BarcodeRenderer({ digits, format = 'auto', large = false }) {
+function clearSvg(svg) {
+  if (!svg) return;
+  svg.innerHTML = '';
+  svg.removeAttribute('width');
+  svg.removeAttribute('height');
+  svg.removeAttribute('viewBox');
+  svg.removeAttribute('data-rendered');
+}
+
+function clearCanvas(canvas) {
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
+  canvas.width = 0;
+  canvas.height = 0;
+  canvas.removeAttribute('data-rendered');
+}
+
+export default function BarcodeRenderer({ digits, format = 'auto', large = false, onRenderChange }) {
   const svgRef = useRef(null);
   const canvasRef = useRef(null);
+  const onRenderChangeRef = useRef(onRenderChange);
   const qr = isQR(format);
   const normalized = normalizeDigits(digits, format);
   const resolvedFormat = resolveFormat(normalized, format);
 
+  useEffect(() => {
+    onRenderChangeRef.current = onRenderChange;
+  }, [onRenderChange]);
+
   // 1D barcode via JsBarcode
   useEffect(() => {
-    if (qr || !svgRef.current || !normalized) return;
+    if (qr) return;
+    const svg = svgRef.current;
+    if (!svg || !normalized) {
+      clearSvg(svg);
+      onRenderChangeRef.current?.({ ready: false, error: null });
+      return;
+    }
     try {
-      JsBarcode(svgRef.current, normalized, {
+      JsBarcode(svg, normalized, {
         format: resolvedFormat,
         width: large ? 3 : 2,
         height: large ? 160 : 100,
@@ -23,22 +52,46 @@ export default function BarcodeRenderer({ digits, format = 'auto', large = false
         background: '#ffffff',
         lineColor: '#000000',
       });
-    } catch {
-      if (svgRef.current) svgRef.current.innerHTML = '';
+      svg.setAttribute('data-rendered', 'true');
+      onRenderChangeRef.current?.({ ready: true, error: null });
+    } catch (err) {
+      clearSvg(svg);
+      onRenderChangeRef.current?.({
+        ready: false,
+        error: err instanceof Error ? err.message : 'Unable to render barcode for this format',
+      });
     }
   }, [normalized, resolvedFormat, large, qr]);
 
   // QR code via qrcode library
   useEffect(() => {
-    if (!qr || !canvasRef.current || !normalized) return;
-    QRCode.toCanvas(canvasRef.current, normalized, {
+    if (!qr) return;
+    const canvas = canvasRef.current;
+    if (!canvas || !normalized) {
+      clearCanvas(canvas);
+      onRenderChangeRef.current?.({ ready: false, error: null });
+      return;
+    }
+    let cancelled = false;
+    QRCode.toCanvas(canvas, normalized, {
       width: large ? 280 : 200,
       margin: 1,
       color: { dark: '#000000', light: '#ffffff' },
-    }).catch(() => {
-      const ctx = canvasRef.current?.getContext('2d');
-      if (ctx) ctx.clearRect(0, 0, canvasRef.current.width, canvasRef.current.height);
+    }).then(() => {
+      if (cancelled) return;
+      canvas.setAttribute('data-rendered', 'true');
+      onRenderChangeRef.current?.({ ready: true, error: null });
+    }).catch((err) => {
+      if (cancelled) return;
+      clearCanvas(canvas);
+      onRenderChangeRef.current?.({
+        ready: false,
+        error: err instanceof Error ? err.message : 'Unable to render QR code',
+      });
     });
+    return () => {
+      cancelled = true;
+    };
   }, [normalized, large, qr]);
 
   if (!digits) return null;

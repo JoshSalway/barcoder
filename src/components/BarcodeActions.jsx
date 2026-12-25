@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { downloadBarcodePng } from '../services/download';
 
-export default function BarcodeActions({ container, value, qr, title, stacked = false }) {
+export default function BarcodeActions({ container, value, qr, title, stacked = false, canExport = true }) {
   const [manual, setManual] = useState(0);
   const [notice, setNotice] = useState('');
   const [exporting, setExporting] = useState(false);
@@ -25,6 +25,10 @@ export default function BarcodeActions({ container, value, qr, title, stacked = 
   }
 
   async function download() {
+    if (!canExport) {
+      setNotice('The barcode is not ready. Fix any validation errors or copy the text.');
+      return;
+    }
     setManual(0);
     setNotice('');
     setExporting(true);
@@ -44,7 +48,12 @@ export default function BarcodeActions({ container, value, qr, title, stacked = 
         <button type="button" className="btn btn-secondary" onClick={copy}>
           {qr ? 'Copy Content' : 'Copy Digits'}
         </button>
-        <button type="button" className="btn btn-secondary" onClick={download} disabled={exporting}>
+        <button
+          type="button"
+          className="btn btn-secondary"
+          onClick={download}
+          disabled={exporting || !canExport}
+        >
           {exporting ? 'Preparing PNG…' : 'Download PNG'}
         </button>
       </div>

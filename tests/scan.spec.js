@@ -39,6 +39,38 @@ for (const [name, digits, format] of FIXTURES) {
   })
 }
 
+const REMAPPED_2D = [
+  ['datamatrix', 'Data Matrix', 'QR Code'],
+  ['aztec', 'Aztec', 'QR Code'],
+  ['pdf417', 'PDF417', 'Code 128'],
+]
+
+for (const [name, sourceLabel, targetLabel] of REMAPPED_2D) {
+  test(`shows 2D format mapping notice when scanning ${name}`, async ({ page }) => {
+    await scanPhoto(page, `tests/fixtures/${name}.png`)
+    const notice = page.locator('.status-info')
+    await expect(notice).toContainText(sourceLabel)
+    await expect(notice).toContainText(targetLabel)
+    await expect(page.locator('.status-error')).toHaveCount(0)
+  })
+}
+
+test('unmounting ScanPage during photo decode cancels pending navigation and state updates', async ({ page }) => {
+  const pageErrors = []
+  page.on('pageerror', (err) => pageErrors.push(err))
+
+  await page.goto('/scan')
+  await page.locator('input[type=file]').setInputFiles('public/icon-192.png')
+  // Immediately navigate away while async decode is running
+  await page.getByRole('button', { name: 'Saved', exact: true }).click()
+  await expect(page).toHaveURL(/\/list$/)
+  await expect(page.getByRole('heading', { name: 'Saved Barcodes' })).toBeVisible()
+
+  await page.waitForTimeout(1000)
+  await expect(page).toHaveURL(/\/list$/)
+  expect(pageErrors).toEqual([])
+})
+
 // What the app draws must scan: create, download the PNG, then read it back.
 // UPC-E, EAN-5, EAN-2, MSI and Pharmacode are absent because the scanner cannot read them.
 const ROUND_TRIP = [

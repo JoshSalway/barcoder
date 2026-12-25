@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { DecodeHintType, BarcodeFormat } from '@zxing/library';
 import BottomNav from '../components/BottomNav';
+import PageFooter from '../components/PageFooter';
 import { preprocessForBarcode } from '../services/imagePreprocess';
 
 // Map @zxing BarcodeFormat enum to our format values
@@ -22,6 +23,12 @@ const ZXING_TO_FORMAT = {
   [BarcodeFormat.PDF_417]: 'CODE128',
 };
 
+const REMAPPED_2D_FORMATS = {
+  [BarcodeFormat.DATA_MATRIX]: 'Data Matrix',
+  [BarcodeFormat.AZTEC]: 'Aztec',
+  [BarcodeFormat.PDF_417]: 'PDF417',
+};
+
 const SCAN_HINTS = (() => {
   const hints = new Map();
   hints.set(DecodeHintType.TRY_HARDER, true);
@@ -39,11 +46,18 @@ const SCAN_HINTS = (() => {
 
 function buildResultUrl(result) {
   let text = result.getText();
-  // DataBar holds a 14-digit GTIN. A leading 0 means it is an EAN-13; Create auto-detects either length.
-  if (result.getBarcodeFormat() === BarcodeFormat.RSS_14) text = text.replace(/^0(?=\d{13}$)/, '');
-  const digits = encodeURIComponent(text);
-  const format = ZXING_TO_FORMAT[result.getBarcodeFormat()] || 'auto';
-  return `/?digits=${digits}&format=${format}`;
+  const barcodeFormat = result.getBarcodeFormat();
+  let format = ZXING_TO_FORMAT[barcodeFormat] || 'auto';
+  // DataBar holds a 14-digit GTIN. A leading 0 means it is an EAN-13; otherwise 14-digit ITF-14.
+  if (barcodeFormat === BarcodeFormat.RSS_14) {
+    text = text.replace(/^0(?=\d{13}$)/, '');
+    if (/^\d{13}$/.test(text)) format = 'EAN13';
+    else if (/^\d{14}$/.test(text)) format = 'ITF14';
+  }
+  const params = new URLSearchParams({ digits: text, format });
+  const remappedFrom = REMAPPED_2D_FORMATS[barcodeFormat];
+  if (remappedFrom) params.set('scannedFormat', remappedFrom);
+  return `/?${params.toString()}`;
 }
 
 export default function ScanPage() {
@@ -51,9 +65,24 @@ export default function ScanPage() {
   const videoRef = useRef(null);
   const fileInputRef = useRef(null);
   const controlsRef = useRef(null);
+  const mountedRef = useRef(true);
+  const photoDecodeIdRef = useRef(0);
+  const activePhotoUrlRef = useRef(null);
   const [error, setError] = useState(null);
   const [scanning, setScanning] = useState(true);
   const [processing, setProcessing] = useState(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      photoDecodeIdRef.current += 1;
+      if (activePhotoUrlRef.current) {
+        URL.revokeObjectURL(activePhotoUrlRef.current);
+        activePhotoUrlRef.current = null;
+      }
+    };
+  }, []);
 
   const stopScanning = useCallback(() => {
     if (controlsRef.current) {
@@ -102,10 +131,26 @@ export default function ScanPage() {
     setProcessing(true);
     setError(null);
 
+    const decodeId = ++photoDecodeIdRef.current;
+    const isCancelled = () => !mountedRef.current || photoDecodeIdRef.current !== decodeId;
+
+    if (activePhotoUrlRef.current) {
+      URL.revokeObjectURL(activePhotoUrlRef.current);
+      activePhotoUrlRef.current = null;
+    }
+
     const img = new Image();
     const url = URL.createObjectURL(file);
+    activePhotoUrlRef.current = url;
+
+    const cleanupUrl = () => {
+      URL.revokeObjectURL(url);
+      if (activePhotoUrlRef.current === url) activePhotoUrlRef.current = null;
+    };
+
     img.onload = async () => {
       try {
+        if (isCancelled()) return;
         const w = img.naturalWidth;
         const h = img.naturalHeight;
 
@@ -120,6 +165,7 @@ export default function ScanPage() {
 
         let found = null;
         for (const { sx, sy, sw, sh } of regions) {
+          if (isCancelled()) return;
           const canvas = document.createElement('canvas');
           canvas.width = sw;
           canvas.height = sh;
@@ -128,9 +174,11 @@ export default function ScanPage() {
           // Try original and preprocessed variants
           const variants = preprocessForBarcode(canvas);
           for (const variant of variants) {
+            if (isCancelled()) return;
             const reader = new BrowserMultiFormatReader(SCAN_HINTS);
             try {
               found = await reader.decodeFromCanvas(variant);
+              if (isCancelled()) return;
               if (found) break;
             } catch {
               // Try next variant
@@ -139,18 +187,20 @@ export default function ScanPage() {
           if (found) break;
         }
 
+        if (isCancelled()) return;
         if (found) {
           navigate(buildResultUrl(found));
         } else {
           setError('Could not find a barcode in this image. Try cropping closer to the barcode.');
         }
       } finally {
-        URL.revokeObjectURL(url);
-        setProcessing(false);
+        cleanupUrl();
+        if (!isCancelled()) setProcessing(false);
       }
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
+      cleanupUrl();
+      if (isCancelled()) return;
       setProcessing(false);
       setError('Could not load the image. Please try a different photo.');
     };
@@ -171,7 +221,7 @@ export default function ScanPage() {
         </div>
       ) : (
         <div className="camera-container">
-          <video ref={videoRef} className="camera-video" playsInline />
+          <video ref={videoRef} className="camera-video" muted playsInline />
           <div className="scan-overlay">
             <div className="scan-line" />
           </div>
@@ -204,6 +254,7 @@ export default function ScanPage() {
         Or type digits manually
       </button>
 
+      <PageFooter />
       <BottomNav />
     </div>
   );

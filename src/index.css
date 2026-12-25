@@ -563,3 +563,119 @@ button:focus-visible {
   font-size: 0.85rem;
   color: var(--text-secondary);
 }
+
+a.btn,
+a.back-btn {
+  text-decoration: none;
+}
+
+.btn-secondary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Sample Presets Bar (Create Page) */
+.sample-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.sample-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.sample-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.sample-chip {
+  padding: 0.4rem 0.75rem;
+  min-height: 36px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--primary);
+  background: var(--surface);
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.sample-chip:hover,
+.sample-chip:active {
+  border-color: var(--primary);
+  background: #e8f4ff;
+}
+
+.status-info {
+  background: #eef5ff;
+  color: #16447a;
+  border: 1px solid #c9dffb;
+}
+
+/* Footer */
+.page-footer {
+  margin-top: 1.5rem;
+  padding-top: 0.85rem;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+}
+
+.page-footer a {
+  color: var(--primary);
+  font-weight: 600;
+  text-underline-offset: 3px;
+}
+
+/* Privacy Page */
+.privacy-page .content {
+  margin-top: 0.25rem;
+}
+
+.privacy-section {
+  background: var(--surface);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  padding: 1rem;
+  margin-bottom: 0.85rem;
+}
+
+.privacy-section h2 {
+  font-size: 1rem;
+  margin-bottom: 0.45rem;
+}
+
+.privacy-section p {
+  font-size: 0.92rem;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.privacy-section p + p {
+  margin-top: 0.6rem;
+}
+
+.privacy-section code {
+  font-size: 0.85em;
+  background: var(--bg);
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+/* Not Found Page */
+.not-found-page .action-row {
+  margin-top: 1.25rem;
+  flex-direction: column;
+}

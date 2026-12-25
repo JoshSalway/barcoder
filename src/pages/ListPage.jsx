@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
+import PageFooter from '../components/PageFooter';
 import storage from '../services/storage';
 
 export default function ListPage() {
@@ -141,6 +142,7 @@ export default function ListPage() {
         </ul>
       )}
 
+      <PageFooter />
       <BottomNav />
     </div>
   );
