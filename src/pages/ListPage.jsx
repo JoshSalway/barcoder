@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import BottomNav from '../components/BottomNav';
+import PageFooter from '../components/PageFooter';
 import storage from '../services/storage';
 
 export default function ListPage() {
@@ -76,7 +77,7 @@ export default function ListPage() {
                 <span className="gap-digits">{gap.digits}</span>
                 <button
                   className="btn btn-small btn-primary"
-                  onClick={() => navigate(`/?digits=${encodeURIComponent(gap.digits)}&format=${encodeURIComponent(gap.format)}`)}
+                  onClick={() => navigate('/', { state: gap })}
                 >
                   Create
                 </button>
@@ -141,6 +142,7 @@ export default function ListPage() {
         </ul>
       )}
 
+      <PageFooter />
       <BottomNav />
     </div>
   );

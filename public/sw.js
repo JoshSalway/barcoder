@@ -2,8 +2,15 @@
 // including stale /scan, /list and /display pages from the previous app.
 const CACHE_NAME = 'barcode-v2';
 
+function isAnalyticsPath(path) {
+  return path === '/website-analytics.js'
+    || path.startsWith('/website-analytics/')
+    || path.startsWith('/cdn-cgi/');
+}
+
 function assetKind(attr, url) {
   const path = url.split('?')[0];
+  if (isAnalyticsPath(path)) return 'ignore';
   if (/\.(png|jpe?g|gif|svg|ico|webp|avif)$/i.test(path)) return 'optional';
   if (/\.(js|mjs|css)$/i.test(path) || attr === 'src') return 'required';
   return 'optional';
@@ -20,9 +27,12 @@ self.addEventListener('install', (event) => {
       const required = [];
       const optional = [];
       for (const match of html.matchAll(/(src|href)="(\/[^"/][^"]*)"/g)) {
-        (assetKind(match[1], match[2]) === 'required' ? required : optional).push(match[2]);
+        const kind = assetKind(match[1], match[2]);
+        if (kind === 'required') required.push(match[2]);
+        else if (kind === 'optional') optional.push(match[2]);
       }
-      // A missing script or stylesheet must fail install, so the old worker stays in charge.
+      // A missing app script or stylesheet must fail install, so the old worker stays in charge.
+      // Analytics scripts are excluded so adblockers never break offline installation.
       await Promise.all(required.map((file) => cache.add(file)));
       await Promise.allSettled(optional.map((file) => cache.add(file)));
       await cache.put('/', page);
@@ -61,6 +71,13 @@ function canStore(request, response) {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const request = event.request;
+  const url = new URL(request.url);
+  if (sameOrigin(request.url) && isAnalyticsPath(url.pathname)) return;
+  // Old links carry a code in the query: load the plain page so it is neither sent nor cached.
+  if (request.mode === 'navigate' && url.searchParams.has('digits')) {
+    event.respondWith(fetch('/').catch(() => caches.match('/', { ignoreVary: true })));
+    return;
+  }
   const cachedPromise = caches.match(request, { ignoreVary: true });
   const refresh = fetch(request)
     .then(async (response) => {
