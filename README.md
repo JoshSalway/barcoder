@@ -14,9 +14,10 @@ You can then display the generated barcode on your phone screen and scan it dire
 
 ## Features
 
-- **Camera scanning** — real-time barcode detection from camera feed
+- **Camera scanning** — real-time barcode detection from camera feed (all scannable formats below except Codabar)
+- **Scannable formats** — EAN-13, EAN-8, UPC-A, Code 128, Code 39, Code 93, ITF, Codabar, DataBar, QR, Data Matrix, Aztec, PDF417. Other formats, including UPC-E, can be created but not scanned
 - **Photo scanning** — upload a photo of a barcode with image preprocessing (contrast enhancement, sharpening, binarization) for better detection of damaged barcodes
-- **Barcode creation** — supports 27+ formats including EAN-13, UPC-A, EAN-8, Code 128, QR codes, and more
+- **Barcode creation** — supports 22 formats including EAN-13, UPC-A, EAN-8, Code 128, QR codes, and more
 - **Check digit validation** — automatically validates and appends check digits for EAN/UPC formats
 - **Sequence detection** — detect gaps in saved barcode sequences
 - **Save & organize** — save barcodes with custom titles, search, edit, and delete
@@ -38,3 +39,13 @@ You can then display the generated barcode on your phone screen and scan it dire
 npm install
 npm run dev
 ```
+
+## Checks
+
+```bash
+npm run lint
+npx playwright install chromium webkit   # once
+npm test                                 # builds, then scans an image of each format
+```
+
+`PORT=5000 npm test` uses another port.

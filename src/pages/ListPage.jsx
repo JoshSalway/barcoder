@@ -6,18 +6,32 @@ import storage from '../services/storage';
 export default function ListPage() {
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
+  const [error, setError] = useState('');
   const [editingId, setEditingId] = useState(null);
   const [editTitle, setEditTitle] = useState('');
 
   const [, setVersion] = useState(0);
 
   // localStorage is the source of truth; read it each render and bump `version` after writes.
-  const items = query ? storage.search(query) : storage.getAll();
-  const gaps = query ? [] : storage.findSequenceGaps();
+  let items = [];
+  let unreadable = false;
+  try {
+    const all = storage.readItems();
+    items = query ? storage.search(query) : all;
+  } catch {
+    unreadable = true;
+  }
+  const gaps = query || unreadable ? [] : storage.findSequenceGaps();
   const refresh = () => setVersion((v) => v + 1);
 
   function handleDelete(id) {
-    storage.remove(id);
+    try {
+      storage.remove(id);
+      setError('');
+    } catch {
+      setError('Could not remove this code. Your saved codes are unchanged.');
+      return;
+    }
     refresh();
   }
 
@@ -27,7 +41,13 @@ export default function ListPage() {
   }
 
   function saveEdit(item) {
-    storage.save({ ...item, title: editTitle.trim() || item.digits });
+    try {
+      storage.save({ ...item, title: editTitle.trim() || item.digits });
+      setError('');
+    } catch {
+      setError('Could not save the new title. Your saved codes are unchanged.');
+      return;
+    }
     setEditingId(null);
     refresh();
   }
@@ -39,6 +59,7 @@ export default function ListPage() {
       <div className="input-group">
         <input
           type="text"
+          aria-label="Search by title or digits"
           placeholder="Search by title or digits..."
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -65,7 +86,10 @@ export default function ListPage() {
         </div>
       )}
 
-      {items.length === 0 ? (
+      {error && <p role="alert" className="status-bar status-error">{error}</p>}
+      {unreadable ? (
+        <p role="alert" className="status-bar status-error">Could not open the saved codes on this device. Your data has not been replaced.</p>
+      ) : items.length === 0 ? (
         <div className="empty-state">
           <p>{query ? 'No matches found.' : 'No saved barcodes yet.'}</p>
           <button className="btn btn-primary" onClick={() => navigate('/')}>
@@ -80,6 +104,7 @@ export default function ListPage() {
                 <div className="edit-row">
                   <input
                     type="text"
+                    aria-label="Edit title"
                     value={editTitle}
                     onChange={(e) => setEditTitle(e.target.value)}
                     autoFocus
@@ -93,13 +118,14 @@ export default function ListPage() {
                 </div>
               ) : (
                 <>
-                  <div
+                  <button
+                    type="button"
                     className="item-main"
                     onClick={() => navigate(`/display/${item.id}`)}
                   >
                     <span className="item-title">{item.title}</span>
                     <span className="item-digits">{item.digits}{item.brand ? ` · ${item.brand}` : ''}</span>
-                  </div>
+                  </button>
                   <div className="item-actions">
                     <button className="btn btn-small btn-secondary" onClick={() => startEdit(item)}>
                       Edit

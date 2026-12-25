@@ -1,34 +1,93 @@
-const CACHE_NAME = 'barcode-v1';
+// barcode-v1 is what the live site already stored. A new name makes activate drop it,
+// including stale /scan, /list and /display pages from the previous app.
+const CACHE_NAME = 'barcode-v2';
+
+function assetKind(attr, url) {
+  const path = url.split('?')[0];
+  if (/\.(png|jpe?g|gif|svg|ico|webp|avif)$/i.test(path)) return 'optional';
+  if (/\.(js|mjs|css)$/i.test(path) || attr === 'src') return 'required';
+  return 'optional';
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(['/']))
+    (async () => {
+      // The first visit loads its files before this worker controls the page, so cache them here too.
+      const page = await fetch('/', { cache: 'no-cache' });
+      if (!page.ok) throw new Error('App shell unavailable');
+      const html = await page.clone().text();
+      const cache = await caches.open(CACHE_NAME);
+      const required = [];
+      const optional = [];
+      for (const match of html.matchAll(/(src|href)="(\/[^"/][^"]*)"/g)) {
+        (assetKind(match[1], match[2]) === 'required' ? required : optional).push(match[2]);
+      }
+      // A missing script or stylesheet must fail install, so the old worker stays in charge.
+      await Promise.all(required.map((file) => cache.add(file)));
+      await Promise.allSettled(optional.map((file) => cache.add(file)));
+      await cache.put('/', page);
+    })()
   );
   self.skipWaiting();
 });
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))
-    )
+    (async () => {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key)));
+      await self.clients.claim();
+    })()
   );
-  self.clients.claim();
 });
+
+function sameOrigin(url) {
+  try {
+    return new URL(url).origin === self.location.origin;
+  } catch {
+    return false;
+  }
+}
+
+// Pages keep only a real HTML document. Scripts and images from this origin can be stored too.
+function canStore(request, response) {
+  if (!response || response.status !== 200 || response.type !== 'basic') return false;
+  if (!sameOrigin(request.url) || !sameOrigin(response.url)) return false;
+  const page = request.mode === 'navigate' || request.destination === 'document';
+  if (!page) return true;
+  return (response.headers.get('content-type') || '').toLowerCase().includes('text/html');
+}
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
-  event.respondWith(
-    caches.match(event.request).then((cached) => {
-      const fetched = fetch(event.request).then((response) => {
-        if (response && response.status === 200) {
-          const clone = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+  const request = event.request;
+  const cachedPromise = caches.match(request, { ignoreVary: true });
+  const refresh = fetch(request)
+    .then(async (response) => {
+      try {
+        if (canStore(request, response)) {
+          const cache = await caches.open(CACHE_NAME);
+          await cache.put(request, response.clone());
         }
-        return response;
-      }).catch(() => cached || (event.request.mode === 'navigate' ? caches.match('/') : undefined));
-      // ^ offline deep links (/list, /display/:id) fall back to the cached app shell
-      return cached || fetched;
+      } catch {
+        // A rejected cache write must not hide the response.
+      }
+      return response;
+    })
+    .catch(async () => {
+      const cached = await caches.match(request, { ignoreVary: true });
+      if (cached) return cached;
+      if (request.mode === 'navigate') return caches.match('/', { ignoreVary: true });
+      return undefined;
+    });
+
+  // waitUntil has to be called while the fetch event is still dispatching.
+  // A cached page is returned immediately; this holds the worker until the refresh is stored.
+  event.waitUntil(
+    cachedPromise.then((cached) => {
+      if (!cached) return undefined;
+      return refresh.then(() => undefined, () => undefined);
     })
   );
+  event.respondWith(cachedPromise.then((cached) => cached || refresh));
 });

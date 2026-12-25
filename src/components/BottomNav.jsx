@@ -15,6 +15,8 @@ export default function BottomNav() {
       {NAV_ITEMS.map(({ path, label }) => (
         <button
           key={path}
+          type="button"
+          aria-current={location.pathname === path ? 'page' : undefined}
           className={`nav-btn${location.pathname === path ? ' active' : ''}`}
           onClick={() => navigate(path)}
         >

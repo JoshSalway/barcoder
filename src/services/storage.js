@@ -2,16 +2,26 @@ import { nextInSequence } from './barcode.js';
 
 const STORAGE_KEY = 'barcode_items';
 
+// A failed read must never turn into an empty list on the next write.
+function readItems() {
+  const items = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '[]');
+  if (!Array.isArray(items) || !items.every(item => item &&
+    typeof item.id === 'string' && typeof item.digits === 'string' && typeof item.title === 'string')) {
+    throw new Error('Unreadable saved codes');
+  }
+  return items;
+}
+
 function getAll() {
   try {
-    return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+    return readItems();
   } catch {
     return [];
   }
 }
 
 function save(item) {
-  const items = getAll();
+  const items = readItems();
   const existing = items.findIndex((i) => i.id === item.id);
   if (existing >= 0) {
     items[existing] = { ...items[existing], ...item };
@@ -27,7 +37,7 @@ function save(item) {
 }
 
 function remove(id) {
-  const items = getAll().filter((i) => i.id !== id);
+  const items = readItems().filter((i) => i.id !== id);
   localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   return items;
 }
@@ -94,4 +104,4 @@ function findSequenceGaps() {
   return gaps;
 }
 
-export default { getAll, save, remove, search, findSequenceGaps };
+export default { readItems, getAll, save, remove, search, findSequenceGaps };

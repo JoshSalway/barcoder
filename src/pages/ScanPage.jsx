@@ -20,8 +20,6 @@ const ZXING_TO_FORMAT = {
   [BarcodeFormat.DATA_MATRIX]: 'QR',  // closest we support
   [BarcodeFormat.AZTEC]: 'QR',
   [BarcodeFormat.PDF_417]: 'CODE128',
-  [BarcodeFormat.RSS_14]: 'EAN13',
-  [BarcodeFormat.RSS_EXPANDED]: 'CODE128',
 };
 
 const SCAN_HINTS = (() => {
@@ -33,14 +31,17 @@ const SCAN_HINTS = (() => {
     BarcodeFormat.UPC_A, BarcodeFormat.UPC_E,
     BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
     BarcodeFormat.ITF, BarcodeFormat.CODABAR,
-    BarcodeFormat.RSS_14, BarcodeFormat.RSS_EXPANDED,
+    BarcodeFormat.RSS_14,
     BarcodeFormat.AZTEC, BarcodeFormat.PDF_417,
   ]);
   return hints;
 })();
 
 function buildResultUrl(result) {
-  const digits = encodeURIComponent(result.getText());
+  let text = result.getText();
+  // DataBar holds a 14-digit GTIN. A leading 0 means it is an EAN-13; Create auto-detects either length.
+  if (result.getBarcodeFormat() === BarcodeFormat.RSS_14) text = text.replace(/^0(?=\d{13}$)/, '');
+  const digits = encodeURIComponent(text);
   const format = ZXING_TO_FORMAT[result.getBarcodeFormat()] || 'auto';
   return `/?digits=${digits}&format=${format}`;
 }
@@ -65,9 +66,11 @@ export default function ScanPage() {
   useEffect(() => {
     if (!scanning) return;
 
+    let active = true;
     const reader = new BrowserMultiFormatReader();
 
     reader.decodeFromVideoDevice(undefined, videoRef.current, (result, err) => {
+      if (!active) return;
       if (result) {
         stopScanning();
         navigate(buildResultUrl(result));
@@ -76,13 +79,18 @@ export default function ScanPage() {
         // Real camera errors handled by catch below
       }
     }).then((controls) => {
-      controlsRef.current = controls;
+      if (!active) controls.stop();
+      else controlsRef.current = controls;
     }).catch(() => {
-      setError('Camera access denied or not available. Please allow camera access and try again.');
+      if (!active) return;
+      setScanning(false);
+      setError('Camera access denied or unavailable. Upload a photo or type your code manually.');
     });
 
     return () => {
-      stopScanning();
+      active = false;
+      controlsRef.current?.stop();
+      controlsRef.current = null;
     };
   }, [scanning, navigate, stopScanning]);
 
@@ -90,6 +98,7 @@ export default function ScanPage() {
     const file = e.target.files?.[0];
     if (!file) return;
 
+    stopScanning(); // otherwise Try Again finds `scanning` still true and never restarts the camera
     setProcessing(true);
     setError(null);
 
@@ -154,7 +163,7 @@ export default function ScanPage() {
       <h1>Scan Barcode</h1>
 
       {error ? (
-        <div className="error-box">
+        <div className="error-box" role="alert">
           <p>{error}</p>
           <button className="btn btn-primary" onClick={() => { setError(null); setScanning(true); }}>
             Try Again
